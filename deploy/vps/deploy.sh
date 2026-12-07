@@ -39,6 +39,12 @@ if sudo docker ps --format '{{.Names}}' | grep -qx dental-db; then
     echo "Backed up to $backups (db_$stamp.sql.gz)."
 fi
 
+# Free space before building (2026-12-07: the disk filled up and a deploy failed): old build cache
+# and images no container uses. Images still in use and all volumes (the database) are kept.
+sudo docker builder prune -af --filter until=72h >/dev/null 2>&1 || true
+sudo docker image prune -f >/dev/null 2>&1 || true
+echo "Disk: $(df -h / | awk 'NR==2 {print $4 " free of " $2}')"
+
 # --pull fetches the newest base images (PHP security fixes) instead of a cached copy.
 compose build --pull
 compose up -d

@@ -10,6 +10,9 @@ flutter_app
 public/build
 public/hot
 public/storage
+# Big APK/installer files on the server, bind-mounted at run time (2026-12-07: copying them into
+# every build stage filled the 30 GB disk).
+public/downloads
 storage/app/*
 storage/framework/cache/*
 storage/framework/sessions/*
