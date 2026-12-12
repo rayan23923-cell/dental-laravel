@@ -19,6 +19,7 @@ class OfflineLicense extends Model
         'filenest' => 'FileNest (الملفات والمكتبة)',
         'exams' => 'نظام الامتحانات',   // 2026-11-08: ExamNest, the online exam system
         'sis' => 'نظام معلومات الطلبة',   // 2026-11-19: the student information system (SIS)
+        'clinichost' => 'تاب هوست (سيرفر العيادة)',   // 2026-12-12: the tab-host clinic server (licence, trial, remote stop)
     ];
 
     protected $attributes = ['product' => 'dental'];
