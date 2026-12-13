@@ -1,7 +1,10 @@
 """Downloads the waiting screen's Piper voices into DEST as <id>.onnx and
 <id>.onnx.json (2026-11-17). Models saved with ONNX IR 9 are lowered to IR 8
 (their operators are unchanged), so the MIT Piper build 2023.11.14-2, whose
-onnxruntime is 1.14, can load them. Needs: pip install onnx.
+onnxruntime is 1.14, can load them. That build also refuses a phoneme map with
+entries longer than one character (2026-12-13: a voice's .onnx.json gained
+"aɪ" and the VPS deploy failed), so those entries are dropped; espeak-ng gives
+Piper single characters for Arabic, so speech is unchanged. Needs: pip install onnx.
 
 Usage: python3 fetch-voices.py DEST [NAME ...]   (all voices when no names)
 """
@@ -33,6 +36,19 @@ def fetch(url, path):
     raise SystemExit(f"download failed: {url}")
 
 
+def drop_long_phonemes(name, path):
+    with open(path, encoding="utf-8") as f:
+        config = json.load(f)
+    ids = config.get("phoneme_id_map", {})
+    long = [k for k in ids if len(k) != 1]
+    if long:
+        for k in long:
+            del ids[k]
+        with open(path, "w", encoding="utf-8") as f:
+            json.dump(config, f, ensure_ascii=False, indent=2)
+        print(f"{name}: dropped {len(long)} multi-character phonemes", flush=True)
+
+
 def main(dest, only=None):
     os.makedirs(dest, exist_ok=True)
     with open(os.path.join(HERE, "voices.json"), encoding="utf-8") as f:
@@ -44,6 +60,7 @@ def main(dest, only=None):
         model = os.path.join(dest, name + ".onnx")
         fetch(src["onnx"], model)
         fetch(src["json"], model + ".json")
+        drop_long_phonemes(name, model + ".json")
         proto = onnx.load(model)
         if proto.ir_version > 8:
             proto.ir_version = 8
