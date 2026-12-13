@@ -1,0 +1,20 @@
+name: Voices check
+
+# Builds the waiting screen's voice image (deploy/vps/tts) the way the VPS deploy does, so a voice that
+# Piper can't load fails here and not in the middle of a deploy (2026-12-13).
+on:
+  pull_request:
+    paths:
+      - 'deploy/voices/**'
+      - 'deploy/vps/tts/**'
+      - '.github/workflows/voices.yml'
+  workflow_dispatch:
+
+jobs:
+  tts:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the voice image (every voice must speak)
+        run: docker build -f deploy/vps/tts/Dockerfile -t dental-tts-check .
