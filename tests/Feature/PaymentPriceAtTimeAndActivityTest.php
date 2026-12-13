@@ -72,6 +72,9 @@ class PaymentPriceAtTimeAndActivityTest extends TestCase
 
     public function test_date_range_filters_and_titles_the_activity_log_and_report(): void
     {
+        // Midday, so "today" is the same date in UTC and in the clinic's time
+        // (Baghdad, UTC+3); after 21:00 UTC the report's day had already moved on.
+        $this->travelTo(now()->setTime(12, 0));
         $service = Service::create(['name' => 'Filling', 'price' => 12000]);
         $admin = $this->admin();
         $this->actingAs($admin)->post('/patient-registrations', ['name' => 'Huda', 'phone' => '0773', 'service_id' => $service->id])->assertRedirect();
