@@ -70,4 +70,27 @@ class PaymentsReportOrderAndGapsTest extends TestCase
         $this->assertSame('outside', $gaps['after'][0][0]['status']);
         $this->assertNull($gaps['after'][0][0]['details']);
     }
+
+    public function test_many_missing_ids_are_all_listed_as_ranges(): void
+    {
+        $admin = User::factory()->create(['role' => 'super_admin', 'username' => 'boss']);
+        $this->actingAs($admin);
+
+        $ali = $this->registration('Ali');
+        $first = Payment::create(['patient_registration_id' => $ali->id, 'amount' => 3000, 'paid_at' => now()->subHours(5), 'type' => 'lab']);
+        // More missing ids than the compact threshold: a long run of tickets.
+        $n = \App\Support\PaymentGaps::COMPACT_OVER + 10;
+        $tickets = [];
+        for ($k = 0; $k < $n; $k++) {
+            $tickets[] = Payment::create(['patient_registration_id' => $ali->id, 'amount' => 5000, 'paid_at' => now()->subHours(4), 'type' => 'service'])->id;
+        }
+        Payment::create(['patient_registration_id' => $ali->id, 'amount' => 3000, 'paid_at' => now()->subHour(), 'type' => 'lab']);
+
+        $html = $this->get('/payments/report?source=lab')->assertOk()->getContent();
+
+        $this->assertStringContainsString('أرقام ناقصة في التسلسل: '.$n, $html);
+        $this->assertStringNotContainsString('ضيّق الفترة', $html);
+        $this->assertStringContainsString('<strong dir="ltr">'.$tickets[0].'–'.end($tickets).'</strong> تسجيل مريض', $html);
+        $this->assertStringContainsString('تسجيل مريض '.$n, $html);
+    }
 }
