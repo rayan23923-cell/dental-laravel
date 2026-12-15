@@ -51,9 +51,6 @@
         .chart h3 { font-size: 13px; margin: 0 0 4px; }
         .sources td, .sources th { font-size: 13px; }
         .report-table td, .report-table th { font-size: 12px; padding: 4px 6px; }
-        /* Missing numbers in the payments' ids (2026-11-25, by request). */
-        .report-table tr.gap td { background: #fff7ed; color: #9a3412; font-size: 11px; padding: 3px 6px; }
-        .report-table tr.gap.outside td { background: #f9fafb; color: #4b5563; }
         @media print {
             @page { size: A4; margin: 10mm; }
             .chart, .card, tr { break-inside: avoid; page-break-inside: avoid; }
@@ -162,72 +159,7 @@
         </table>
     @endif
 
-    @php
-        $gapAfter = $gaps['after'] ?? [];
-        // One line on a missing id: what it is and what is known of it.
-        $gapText = function (array $g) use ($sourceLabels, $money) {
-            $d = $g['details'];
-            $bits = $d ? array_filter([
-                $d['patient'] ?? null,
-                isset($d['amount']) ? $money($d['amount']) : null,
-                $d['paid_by'] ?? null,
-                $d['paid_at'] ?? null,
-            ]) : [];
-            $src = $g['source'] ? ($sourceLabels[$g['source']] ?? $g['source']) : null;
-            $what = match ($g['status']) {
-                'outside' => 'ليست ضمن هذا التقرير' . ($src ? ' — ' . $src : ''),
-                'deleted' => 'محذوفة' . ($g['by'] ? ' من ' . $g['by'] : '') . ($g['at'] ? ' بتاريخ ' . $g['at'] : '') . ($src ? ' — كانت ' . $src : ''),
-                default => 'لا يوجد لها سجل (محذوفة قبل تفعيل سجل النشاط أو رقم لم يُستخدم)',
-            };
-
-            return $what . ($bits ? ' · ' . implode(' · ', $bits) : '');
-        };
-        $gapRow = fn (array $g) => '<tr class="gap ' . e($g['status']) . '"><td class="w-all" colspan="10">رقم ناقص <strong dir="ltr">' . e($g['id']) . '</strong>: ' . e($gapText($g)) . '</td></tr>';
-        // Many missing ids (2026-12-13, by request: all of them, none hidden):
-        // one line per gap, consecutive ids of one kind as a range, ids of
-        // other sources with their source only, deleted ones with who and when.
-        $gapShort = function (array $g) use ($sourceLabels, $money) {
-            $src = $g['source'] ? ($sourceLabels[$g['source']] ?? $g['source']) : null;
-
-            return match ($g['status']) {
-                'outside' => $src ?? 'خارج التقرير',
-                'deleted' => 'محذوفة' . ($g['by'] ? ' من ' . $g['by'] : '') . ($g['at'] ? ' بتاريخ ' . $g['at'] : '') . ($src ? ' (' . $src . ')' : '')
-                    . (isset($g['details']['amount']) ? ' · ' . $money($g['details']['amount']) : ''),
-                default => 'بلا سجل',
-            };
-        };
-        $gapLine = function (array $gaps) use ($gapShort) {
-            $parts = [];
-            foreach (\App\Support\PaymentGaps::runs($gaps) as $r) {
-                $ids = $r['from'] === $r['to'] ? e($r['from']) : e($r['from']) . '–' . e($r['to']);
-                $parts[] = '<strong dir="ltr">' . $ids . '</strong> ' . e($gapShort($r['gap']));
-            }
-            $status = collect($gaps)->contains(fn ($g) => $g['status'] !== 'outside') ? 'deleted' : 'outside';
-
-            return '<tr class="gap ' . $status . '"><td class="w-all" colspan="10">' . (count($gaps) > 1 ? 'أرقام ناقصة (' . count($gaps) . '): ' : 'رقم ناقص ') . implode('، ', $parts) . '</td></tr>';
-        };
-    @endphp
-
     <h3 class="section">المدفوعات ({{ $payments->count() }})</h3>
-    @if (($gaps['count'] ?? 0) > 0)
-        {{-- Missing numbers (2026-11-25, by request): ids between the
-             first and the last listed payment that this report doesn't list. --}}
-        <p class="muted" style="margin:0 0 6px">
-            أرقام ناقصة في التسلسل: {{ $gaps['count'] }}
-            @if (! empty($gaps['counts']))
-                ({{ implode('، ', array_filter([
-                    isset($gaps['counts']['outside']) ? $gaps['counts']['outside'] . ' خارج هذا التقرير' : null,
-                    isset($gaps['counts']['deleted']) ? $gaps['counts']['deleted'] . ' محذوفة' : null,
-                    isset($gaps['counts']['unknown']) ? $gaps['counts']['unknown'] . ' بلا سجل' : null,
-                ])) }})
-            @endif
-            — مبيّنة كلها في الجدول بلون مختلف، كل رقم بمكانه بين الدفعات.
-            @if (! empty($gaps['sources']))
-                <br>الخارجة عن هذا التقرير حسب المصدر:
-                {{ implode('، ', array_map(fn ($src, $n) => ($sourceLabels[$src] ?? $src) . ' ' . $n, array_keys($gaps['sources']), $gaps['sources'])) }}
-            @endif
-        </p>
-    @endif
     <table class="report-table payments-table">
         <thead>
             <tr><th class="w-n">ت</th><th class="w-id">#</th><th class="w-who">الشخص</th><th class="w-src">المصدر</th><th class="w-svc">الخدمة</th><th class="w-amt">المبلغ</th><th class="w-disc">التخفيض</th><th class="w-net">المبلغ بعد التخفيض</th><th class="w-by">الدافع</th><th class="w-at">التاريخ</th></tr>
@@ -243,7 +175,8 @@
                         : null;
                 @endphp
                 <tr>
-                    {{-- Serial number from 1 (2026-11-25, by request), beside the id. --}}
+                    {{-- Serial number from 1 (2026-11-25, by request), beside the id. Every
+                         row of the period, no lines for missing ids (removed 2026-12-15, by request). --}}
                     <td class="w-n" style="text-align:center">{{ $loop->iteration }}</td>
                     <td class="w-id" dir="ltr" style="text-align:left">{{ $p->id }}</td>
                     <td class="w-who">
@@ -264,15 +197,6 @@
                     <td class="w-by">{{ $p->paid_by ?? '—' }}</td>
                     <td class="w-at" dir="ltr" style="text-align:left">{{ $p->paid_at?->setTimezone(\App\Support\PaymentStats::TIMEZONE)->format('Y-m-d H:i') ?? '—' }}</td>
                 </tr>
-                @if (! empty($gapAfter[$i]))
-                    @if ($gaps['compact'] ?? false)
-                        {!! $gapLine($gapAfter[$i]) !!}
-                    @else
-                        @foreach ($gapAfter[$i] as $g)
-                            {!! $gapRow($g) !!}
-                        @endforeach
-                    @endif
-                @endif
             @empty
                 <tr><td colspan="10" style="text-align:center">لا توجد مدفوعات.</td></tr>
             @endforelse

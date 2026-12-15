@@ -102,8 +102,6 @@ class PaymentController extends Controller
             'daily' => $range['daily'] ?? $stats->daily(),
             'monthly' => $range['monthly'] ?? $stats->monthly(),
             'range' => $range ? collect($range)->except(['daily', 'monthly'])->all() : null,
-            // Missing numbers between the listed ids (2026-11-25, by request).
-            'gaps' => \App\Support\PaymentGaps::for($payments, $sources),
             'autoprint' => $request->boolean('autoprint'),
         ]);
     }
