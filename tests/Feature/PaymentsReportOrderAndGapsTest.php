@@ -41,11 +41,17 @@ class PaymentsReportOrderAndGapsTest extends TestCase
 
         $html = $this->get('/payments/report?source=lab')->assertOk()->getContent();
 
-        // Oldest first: Ali, then Omar, then Sara's lab payment.
-        $this->assertLessThan(strpos($html, 'Omar'), strpos($html, 'Ali'));
-        $this->assertLessThan(strpos($html, 'Sara'), strpos($html, 'Omar'));
+        // Oldest first: Ali, then Sara's registration payment (listed in the
+        // lab report too, 2026-12-15), then Omar, then Sara's lab payment.
+        $this->assertLessThan(strpos($html, 'Sara'), strpos($html, 'Ali'));
+        $this->assertLessThan(strpos($html, 'Omar'), strpos($html, 'Sara'));
         $this->assertStringContainsString('<th class="w-n">ت</th>', $html);
+        // Three lab payments counted, the registration one listed in its place
+        // but outside every total (2026-12-15, by request).
         $this->assertStringContainsString('المدفوعات (3)', $html);
+        $this->assertStringContainsString('+ 1 دفعة تسجيل مريض', $html);
+        $this->assertStringContainsString('class="other-row"', $html);
+        $this->assertMatchesRegularExpression('/المجموع<\/th><th class="w-net">9,000/u', $html);
         $this->assertStringNotContainsString('ناقص', $html);
     }
 }

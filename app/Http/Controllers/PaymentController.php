@@ -84,6 +84,15 @@ class PaymentController extends Controller
         // Oldest first (2026-11-25, by request), as the day's papers are read.
         $payments = (clone $query)->with(['appointment', 'patientRegistration.service', 'patientRegistration.labService'])
             ->orderBy('paid_at')->orderBy('id')->get();
+        // The lab report lists the registration payments too (2026-12-15, by
+        // request), so the ids run on without gaps; they are shown as rows
+        // only and every total stays the lab's. As far as the account may
+        // see them (PaymentScope).
+        $rows = $filters['source'] === 'lab'
+            ? $this->filteredQuery($request, $sources, true, withRegistration: true)
+                ->with(['appointment', 'patientRegistration.service', 'patientRegistration.labService'])
+                ->orderBy('paid_at')->orderBy('id')->get()
+            : $payments;
         $settings = ClinicSetting::current();
 
         return view('print.payments-report', [
@@ -91,6 +100,7 @@ class PaymentController extends Controller
             'filters' => $filters,
             'scope' => $sources,
             'payments' => $payments,
+            'rows' => $rows,
             // Last page (2026-11-01, by request): who was treated free with a
             // care code, and who got the student/employee discount.
             'supported' => \App\Support\SupportCodes::reportRowsFor($filters, $sources),
@@ -131,7 +141,7 @@ class PaymentController extends Controller
      * The search / date range / source filters shared by `index()` and
      * `report()`, within the account's [$sources] (PaymentScope).
      */
-    private function filteredQuery(Request $request, ?array $sources, bool $withLinkFilters = true)
+    private function filteredQuery(Request $request, ?array $sources, bool $withLinkFilters = true, bool $withRegistration = false)
     {
         $search = $request->string('search')->toString();
         $source = $this->filters($request, $sources)['source'];
@@ -148,7 +158,10 @@ class PaymentController extends Controller
             ->when($source, fn ($q) => match ($source) {
                 'appointment' => $q->whereNotNull('appointment_id'),
                 'registration' => $q->whereNotNull('patient_registration_id')->where('type', '!=', Payment::TYPE_LAB),
-                'lab' => $q->where('type', Payment::TYPE_LAB),
+                'lab' => $withRegistration
+                    ? $q->where(fn ($q2) => $q2->where('type', Payment::TYPE_LAB)
+                        ->orWhere(fn ($q3) => $q3->whereNotNull('patient_registration_id')->where('type', '!=', Payment::TYPE_LAB)))
+                    : $q->where('type', Payment::TYPE_LAB),
                 default => $q,
             })
             // Link to case sheets, stage and department (2026-11-04, by request).
