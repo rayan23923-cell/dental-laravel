@@ -54,4 +54,22 @@ class PaymentsReportOrderAndGapsTest extends TestCase
         $this->assertMatchesRegularExpression('/المجموع<\/th><th class="w-net">9,000/u', $html);
         $this->assertStringNotContainsString('ناقص', $html);
     }
+
+    public function test_ticket_report_lists_lab_rows_but_counts_tickets_only(): void
+    {
+        $this->actingAs(User::factory()->create(['role' => 'super_admin']));
+
+        $ali = $this->registration('Ali');
+        $sara = $this->registration('Sara');
+        Payment::create(['patient_registration_id' => $ali->id, 'amount' => 5000, 'paid_at' => now()->subHours(3), 'type' => 'service']);
+        Payment::create(['patient_registration_id' => $ali->id, 'amount' => 3000, 'paid_at' => now()->subHours(2), 'type' => 'lab']);
+        Payment::create(['patient_registration_id' => $sara->id, 'amount' => 5000, 'paid_at' => now()->subHour(), 'type' => 'service']);
+
+        $html = $this->get('/payments/report?source=registration')->assertOk()->getContent();
+
+        $this->assertStringContainsString('المدفوعات (2)', $html);
+        $this->assertStringContainsString('+ 1 دفعة مختبر', $html);
+        $this->assertSame(1, substr_count($html, 'class="other-row"'));
+        $this->assertMatchesRegularExpression('/المجموع<\/th><th class="w-net">10,000/u', $html);
+    }
 }

@@ -24,7 +24,7 @@
     $periodLabels = ['today' => 'اليوم', 'week' => 'هذا الأسبوع', 'month' => 'هذا الشهر', 'year' => 'هذه السنة'];
     $filterBits = array_filter([
         // The lab report also lists registration payments (2026-12-15, by request), totals stay the lab's.
-        $filters['source'] && count($scope ?? ['', '']) > 1 ? 'المصدر: ' . ($sourceLabels[$filters['source']] ?? $filters['source']) . ($filters['source'] === 'lab' && ($rows ?? $payments)->count() > $payments->count() ? ' (مع دفعات تسجيل المريض بالتسلسل، المجاميع للمختبر فقط)' : '') : null,
+        $filters['source'] && count($scope ?? ['', '']) > 1 ? 'المصدر: ' . ($sourceLabels[$filters['source']] ?? $filters['source']) . (($rows ?? $payments)->count() > $payments->count() ? ($filters['source'] === 'lab' ? ' (مع دفعات تسجيل المريض بالتسلسل، المجاميع للمختبر فقط)' : ' (مع دفعات المختبر بالتسلسل، المجاميع لتسجيل المريض فقط)') : '') : null,
         $filters['search'] ? 'بحث: ' . $filters['search'] : null,
         // Link to case sheets, stage and department (2026-11-04).
         ! empty($filters['link']) ? 'الربط: ' . (['linked' => 'مربوط بنموذج', 'unlinked' => 'غير مربوط', 'suspicious' => 'محاولات مشبوهة', 'attempts' => 'محاولات مرفوضة'][$filters['link']] ?? $filters['link']) : null,
@@ -164,8 +164,10 @@
     @php
         $rows ??= $payments;
         $extraRows = $rows->count() - $payments->count();
+        // The other source's rows in the lab / ticket report (2026-12-15).
+        $otherLabel = ($filters['source'] ?? null) === 'lab' ? 'تسجيل مريض' : 'مختبر';
     @endphp
-    <h3 class="section">المدفوعات ({{ $payments->count() }})@if ($extraRows > 0) <span class="muted" style="font-size:12px;font-weight:normal">+ {{ $extraRows }} دفعة تسجيل مريض بمكانها بالتسلسل (بلون رمادي، غير داخلة بالمجموع)</span>@endif</h3>
+    <h3 class="section">المدفوعات ({{ $payments->count() }})@if ($extraRows > 0) <span class="muted" style="font-size:12px;font-weight:normal">+ {{ $extraRows }} دفعة {{ $otherLabel }} بمكانها بالتسلسل (بلون رمادي، غير داخلة بالمجموع)</span>@endif</h3>
     <table class="report-table payments-table">
         <thead>
             <tr><th class="w-n">ت</th><th class="w-id">#</th><th class="w-who">الشخص</th><th class="w-src">المصدر</th><th class="w-svc">الخدمة</th><th class="w-amt">المبلغ</th><th class="w-disc">التخفيض</th><th class="w-net">المبلغ بعد التخفيض</th><th class="w-by">الدافع</th><th class="w-at">التاريخ</th></tr>
@@ -180,8 +182,8 @@
                         ? \App\Support\StudentDiscount::breakdown($p->patientRegistration, (float) $p->amount, \App\Support\StudentDiscount::fullAmountFor($p, $settings ?? null))
                         : null;
                 @endphp
-                {{-- A registration row in the lab report (2026-12-15): shown, not counted. --}}
-                <tr @if ($extraRows > 0 && $source !== 'lab') class="other-row" @endif>
+                {{-- A row of the other source in the lab / ticket report (2026-12-15): shown, not counted. --}}
+                <tr @if ($extraRows > 0 && $source !== $filters['source']) class="other-row" @endif>
                     {{-- Serial number from 1 (2026-11-25, by request), beside the id. Every
                          row of the period, no lines for missing ids (removed 2026-12-15, by request). --}}
                     <td class="w-n" style="text-align:center">{{ $loop->iteration }}</td>
